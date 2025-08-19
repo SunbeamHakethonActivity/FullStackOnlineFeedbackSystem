@@ -1,0 +1,101 @@
+-- ===========================================
+-- DATABASE CREATION
+-- ===========================================
+CREATE DATABASE ofs_feedback_system;
+USE ofs_feedback_system;
+
+-- ===========================================
+-- USERS TABLE (Admin, Teacher, Student)
+-- ===========================================
+CREATE TABLE users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role ENUM('admin', 'teacher', 'student') NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ===========================================
+-- FEEDBACK TEMPLATES (Created by Admin)
+-- ===========================================
+CREATE TABLE feedback_templates (
+    template_id INT AUTO_INCREMENT PRIMARY KEY,
+    template_name VARCHAR(100) NOT NULL,
+    created_by INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (created_by) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+-- ===========================================
+-- TEMPLATE QUESTIONS (Linked to Templates)
+-- ===========================================
+CREATE TABLE template_questions (
+    question_id INT AUTO_INCREMENT PRIMARY KEY,
+    template_id INT NOT NULL,
+    question_text VARCHAR(255) NOT NULL,
+    FOREIGN KEY (template_id) REFERENCES feedback_templates(template_id) ON DELETE CASCADE
+);
+
+-- ===========================================
+-- BATCHES (For Teachers/Students)
+-- ===========================================
+CREATE TABLE batches (
+    batch_id INT AUTO_INCREMENT PRIMARY KEY,
+    batch_name VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ===========================================
+-- SCHEDULED FEEDBACK (Teacher schedules sessions)
+-- ===========================================
+CREATE TABLE scheduled_feedbacks (
+    schedule_id INT AUTO_INCREMENT PRIMARY KEY,
+    template_id INT NOT NULL,
+    batch_id INT NOT NULL,
+    start_date DATE NOT NULL,
+    end_date DATE NOT NULL,
+    status ENUM('active', 'closed') DEFAULT 'active',
+    scheduled_by INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (template_id) REFERENCES feedback_templates(template_id) ON DELETE CASCADE,
+    FOREIGN KEY (batch_id) REFERENCES batches(batch_id) ON DELETE CASCADE,
+    FOREIGN KEY (scheduled_by) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+-- ===========================================
+-- FEEDBACK SUBMISSIONS (By Students)
+-- ===========================================
+CREATE TABLE feedback_submissions (
+    submission_id INT AUTO_INCREMENT PRIMARY KEY,
+    schedule_id INT NOT NULL,
+    student_id INT NOT NULL,
+    submission_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    comments TEXT,
+    FOREIGN KEY (schedule_id) REFERENCES scheduled_feedbacks(schedule_id) ON DELETE CASCADE,
+    FOREIGN KEY (student_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+-- ===========================================
+-- SUBMISSION ANSWERS (Ratings per Question)
+-- ===========================================
+CREATE TABLE submission_answers (
+    answer_id INT AUTO_INCREMENT PRIMARY KEY,
+    submission_id INT NOT NULL,
+    question_id INT NOT NULL,
+    rating INT CHECK (rating BETWEEN 1 AND 4), -- 1=Poor, 2=Satisfactory, 3=Good, 4=Excellent
+    FOREIGN KEY (submission_id) REFERENCES feedback_submissions(submission_id) ON DELETE CASCADE,
+    FOREIGN KEY (question_id) REFERENCES template_questions(question_id) ON DELETE CASCADE
+);
+
+-- ===========================================
+-- (Optional) STUDENT-BATCH MAPPING
+-- ===========================================
+CREATE TABLE batch_students (
+    batch_student_id INT AUTO_INCREMENT PRIMARY KEY,
+    batch_id INT NOT NULL,
+    student_id INT NOT NULL,
+    FOREIGN KEY (batch_id) REFERENCES batches(batch_id) ON DELETE CASCADE,
+    FOREIGN KEY (student_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    UNIQUE (batch_id, student_id)
+);
